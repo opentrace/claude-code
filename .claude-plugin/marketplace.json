@@ -7,7 +7,7 @@
     {
       "name": "opentrace",
       "source": "./",
-      "description": "System architecture exploration and incident investigation using OpenTrace's knowledge graph"
+      "description": "Explore code structure and dependencies across your organization's indexed projects using OpenTrace's code graphs"
     }
   ]
 }

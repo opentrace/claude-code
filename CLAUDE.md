@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Repository Is
 
-This is the **OpenTrace Claude Code Plugin** — a Claude Code plugin that connects Claude to OpenTrace's knowledge graph for system architecture exploration and incident investigation. It is distributed via the Claude Code plugin marketplace.
+This is the **OpenTrace Claude Code Plugin** — a Claude Code plugin that connects Claude to OpenTrace's project code graphs for exploring code structure, dependencies, and source across an organization's indexed projects. It is distributed via the Claude Code plugin marketplace.
 
 ## Architecture
 
@@ -12,7 +12,7 @@ This is the **OpenTrace Claude Code Plugin** — a Claude Code plugin that conne
 
 - `.claude-plugin/plugin.json` — Plugin manifest: name, version, MCP server references, and hook definitions
 - `.claude-plugin/marketplace.json` — Marketplace metadata for plugin discovery
-- `mcp-servers/opentrace.json` — MCP server configuration pointing to `https://api.opentrace.ai/mcp/v1`
+- `mcp-servers/opentrace.json` — MCP server configuration pointing to `https://api.opentrace.ai/mcp/v1/projects`
 - `hooks/` — Plugin hooks (see below)
 
 ### Plugin Hooks
@@ -22,8 +22,7 @@ Hooks are defined in `.claude-plugin/plugin.json` and reference scripts in `hook
 | Hook | Trigger | Purpose |
 |------|---------|---------|
 | `SessionStart` | Every session | Injects system context telling Claude that OpenTrace is available and when to use it |
-| `PreToolUse` (traversal) | Traversal/neighbor tool calls | Guardrail: warns when `maxDepth >= 3` with no filters to prevent oversized results |
-| `PostToolUse` (navigation) | After any OpenTrace tool call | Prompt-based hook: suggests logical next exploration steps based on which tool was just used |
+| `PreToolUse` (traversal) | `traverse_project` tool calls | Guardrail: warns when `max_depth >= 3` with no `rel_type` filter to prevent oversized results |
 
 Hook scripts use `${CLAUDE_PLUGIN_ROOT}` to resolve paths relative to the plugin installation directory.
 
@@ -68,5 +67,4 @@ There is no automated test suite. Testing is manual:
 
 - Hook scripts must output valid JSON to stdout. Return `{}` for silent pass-through.
 - The `PreToolUse` guardrail pattern: read tool input from stdin via `jq`, check parameters, output structured JSON with `additionalContext` warnings or empty `{}`.
-- The `PostToolUse` navigation pattern: prompt-based hook (`.txt` file) that provides contextual suggestions without blocking.
 - Plugin version is in `.claude-plugin/plugin.json` — bump it when releasing changes.

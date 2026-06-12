@@ -1,6 +1,6 @@
 # OpenTrace Claude Code Plugin
 
-Connect Claude Code to your organization's knowledge graph for architecture exploration and incident investigation.
+Connect Claude Code to your organization's indexed projects to explore code structure, dependencies, and source across repositories.
 
 ## Installation
 
@@ -14,67 +14,62 @@ Connect Claude Code to your organization's knowledge graph for architecture expl
    /plugin install opentrace
    ```
 
-3. **Authenticate**: On first use, you'll be prompted to sign in via your browser.
+3. **Authenticate**: On first use, you'll be prompted to sign in via your browser. After signing in, you'll see an organization-selection page — pick the org whose projects you want to explore.
 
 ## Usage Examples
 
-### 1. Discover System Architecture
+### 1. Discover Available Projects
 
 ```
-Use discover_architecture to explore my system starting from payment-service
+List the projects I can explore with OpenTrace
 ```
 
-Maps dependencies, identifies architectural patterns, and provides insights about a component's role.
+Shows every project your organization has indexed, so you can pick one to dig into.
 
-### 2. Analyze Dependencies
-
-```
-Use dependency_analysis to understand how payment-service connects to other components
-```
-
-Maps upstream dependencies (what it relies on) and downstream dependents (what relies on it).
-
-### 3. Search the Knowledge Graph
+### 2. Find a Definition
 
 ```
-Search for all services related to authentication
+Find where PaymentProcessor is defined in the billing project
 ```
 
-or use the tools directly:
+Searches the project's code graph and pinpoints the file and symbol — even if the repo isn't checked out locally.
+
+### 3. Trace Callers and Dependencies
 
 ```
-Use search_nodes to find services matching "payment"
-Use query_nodes to list all Service nodes
+What calls the validate_invoice function in the billing project?
 ```
 
-### 4. Impact Analysis
+Traverses the code graph to map callers, dependents, and dependencies of any class, function, or file.
+
+### 4. Read Remote Source
 
 ```
-Use impact_analysis to check what would be affected if we modify billing-api
+Fetch the source of src/billing/processor.py from the billing project
 ```
 
-Identifies all dependent components and highlights critical paths.
+Returns the full file content straight from the project's indexed bundle — no clone or checkout needed.
 
 ## Available Tools
 
-| Category | Tools |
-|----------|-------|
-| **Discovery** | `search_nodes`, `query_nodes`, `get_node`, `find_similar_nodes` |
-| **Traversal** | `traverse_dependencies`, `traverse_incoming`, `traverse_outgoing`, `get_neighbors` |
-| **Analysis** | `find_path`, `get_node_statistics` |
-| **Source** | `load_source` (GitHub/GitLab integration) |
-
-**Analysis Prompts**: `discover_architecture`, `impact_analysis`, `dependency_analysis`
+| Tool | Purpose |
+|------|---------|
+| `list_projects` | List the projects indexed for your organization |
+| `query_project` | Full-text search for files, classes, and functions in a project |
+| `traverse_project` | Traverse the code graph from a node (incoming, outgoing, or both) |
+| `get_project_node` | Get the details of a single node |
+| `fetch_project_file` | Fetch the full source of a file in a project |
 
 ## Troubleshooting
 
 | Problem | Solution |
 |---------|----------|
 | Authentication failed | Ensure you have an active OpenTrace account and are a member of an organization |
-| No results found | Your knowledge graph may not have data yet, or check component name spelling |
+| No results found | The project may not be indexed yet, or check the name spelling |
+| First query is slow or times out | The project bundle loads lazily on first access — retry the query once |
 | Connection errors | Check internet connection; verify https://api.opentrace.ai is accessible |
 
 ## Links
 
 - [OpenTrace Documentation](https://docs.opentrace.ai)
-- [GitHub Issues](https://github.com/opentrace/insight-claude-plugin/issues)
+- [GitHub Issues](https://github.com/opentrace/claude-code/issues)
