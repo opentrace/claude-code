@@ -1,7 +1,7 @@
 {
   "name": "opentrace",
-  "version": "0.0.6",
-  "description": "System architecture exploration and incident investigation using OpenTrace's knowledge graph",
+  "version": "0.1.0",
+  "description": "Explore code structure and dependencies across your organization's indexed projects using OpenTrace's code graphs",
   "author": {
     "name": "OpenTrace Team"
   },
@@ -10,8 +10,8 @@
   "repository": "https://github.com/opentrace/claude-code",
   "keywords": [
     "architecture",
-    "observability",
-    "incident-response",
+    "code-graph",
+    "dependencies",
     "knowledge-graph",
     "mcp"
   ],
@@ -30,7 +30,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "mcp__.*(?i)opentrace.*(traverse_dependencies|traverse_incoming|traverse_outgoing|get_neighbors)",
+        "matcher": "mcp__.*(?i)opentrace.*traverse_project",
         "hooks": [
           {
             "type": "command",

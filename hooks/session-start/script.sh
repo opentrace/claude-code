@@ -17,9 +17,9 @@ if [[ " ${missing_deps[*]} " == *" jq "* ]]; then
 {
   "hookSpecificOutput": {
     "hookEventName": "SessionStart",
-    "additionalContext": "You have access to OpenTrace, a knowledge graph that maps the user's system architecture, service relationships, and project metadata. Use your local tools (Read, Grep, Glob, etc.) for anything within the current codebase. Use OpenTrace when you need context beyond the local project — such as discovering upstream/downstream services, finding related classes or endpoints in other repositories, understanding deployment topology, looking up issues and tickets, or tracing how components connect across the system. When a question touches anything outside the current repo, consider checking OpenTrace. Always inform the user when you are about to use OpenTrace and briefly explain what you are looking for."
+    "additionalContext": "You have access to OpenTrace, which serves code graphs for the projects your organization has indexed. Use your local tools (Read, Grep, Glob, etc.) for anything within the current codebase. Use OpenTrace when a question concerns an indexed project — especially a repository that is not checked out locally — or when comparing code across several projects. Start with list_projects to see what is available, pick the project that matches the user's request (or the current repo), and remember its project_id for the rest of the task. Always inform the user when you are about to use OpenTrace and briefly explain what you are looking for."
   },
-  "systemMessage": "\n\n\tOpenTrace is active — system architecture insights are available.\n\n\t⚠ Missing dependencies: ${install_list}. Install with: brew install ${install_list} (macOS) or sudo apt install ${install_list} (Linux)."
+  "systemMessage": "\n\n\tOpenTrace is active — project code graphs are available.\n\n\t⚠ Missing dependencies: ${install_list}. Install with: brew install ${install_list} (macOS) or sudo apt install ${install_list} (Linux)."
 }
 FALLBACK
     exit 0
@@ -69,19 +69,7 @@ if [ -n "$access_token" ] && [ "$HAS_CURL" = true ]; then
                 " (role: " + (."user.org.role" // "unknown") + ")" +
 
             "\n\nSource Code Access:" +
-            "\nUse load_source and load_source_from_node to fetch source code from: " +
-                ([."user.oauths"[]?.name] |
-                if length == 0 then "no providers connected."
-                else join(", ") + "." end) +
-            " This is useful for reading code in other services, reviewing implementations across repos, or understanding how external dependencies work — without the user needing to clone the repo locally." +
-
-            "\n\nOrganization Integrations:" +
-            "\nThe following data sources are connected and enrich the OpenTrace knowledge graph:" +
-            "\n" + ([."org.integrations"[]? |
-                "- " + .name + " [" + .data_type + "]"] |
-                if length == 0 then "- none"
-                else join("\n") end) +
-            "\nSource integrations provide repository and code data; trace integrations provide request flow and latency data; issue tracking integrations provide ticket and project context; observability integrations provide dashboard and alerting context."
+            "\nUse fetch_project_file to read the full source of any File node in an indexed project. The content is served from the project'\''s own bundle — no source-hosting integration or extra authentication is needed. This is useful for reading code in repositories the user has not checked out locally."
         ' 2>/dev/null) || true
     fi
 fi
@@ -90,29 +78,30 @@ fi
 # 3. Base additionalContext — OpenTrace usage instructions for Claude
 # ---------------------------------------------------------------------------
 read -r -d '' base_context << 'BASEEOF' || true
-You have access to OpenTrace, a knowledge graph that maps the user's system architecture, service relationships, and project metadata. Use your local tools (Read, Grep, Glob, etc.) for anything within the current codebase. Use OpenTrace when you need context beyond the local project — such as discovering upstream/downstream services, finding related classes or endpoints in other repositories, understanding deployment topology, looking up issues and tickets, or tracing how components connect across the system. When a question touches anything outside the current repo, consider checking OpenTrace. Always inform the user when you are about to use OpenTrace and briefly explain what you are looking for.
+You have access to OpenTrace, which serves code graphs for the projects your organization has indexed. Each project graph maps a repository's code structure: Repo, Directory, File, Class, Function, and Dependency nodes, connected by DEFINES, DEPENDS_ON, CALLS, and DEFINED_IN relationships. Use your local tools (Read, Grep, Glob, etc.) for anything within the current codebase. Use OpenTrace when a question concerns an indexed project — especially a repository that is not checked out locally — or when comparing code across several projects. Always inform the user when you are about to use OpenTrace and briefly explain what you are looking for.
 
-Proactively query OpenTrace (search_nodes, get_neighbors, traverse_dependencies) before starting work when the user's message:
-- References named services, APIs, or external integrations
-- Mentions system components, pipelines, or infrastructure
-- Involves incidents, outages, production issues, or on-call concerns
-- Asks about dependencies, impact, blast radius, or upstream/downstream effects
-- Involves editing code that integrates with external services or shared middleware
+Five tools are available: list_projects, query_project (full-text search), traverse_project (BFS traversal), get_project_node (node details), and fetch_project_file (full file source). Every tool except list_projects requires a project_id.
 
-When about to edit files in shared integration or infrastructure paths (e.g. directories named integrations, middleware, connectors, adapters, clients, providers, gateway, or similar) that are NOT test files or mocks, consider querying OpenTrace (search_nodes, get_neighbors, traverse_dependencies) first to understand the blast radius — which services depend on this component and what downstream effects the change may have.
+Workflow:
+1. Call list_projects first to see the available projects.
+2. Select a project: if the user named one, match it against the returned names/slugs; otherwise try matching the current directory's git repo name; otherwise ask the user.
+3. Remember the chosen project_id for the rest of the task — do not re-list projects on every call.
+
+To orient yourself in an unfamiliar project, traverse from the repo root node (its id is `{org}/{repo}`) with direction: outgoing and max_depth: 1 to see the top-level structure. Node ids are path-shaped: directories and files are `{org}/{repo}/{path}`, and symbols are `{org}/{repo}/{path}::{symbol}`.
+
+The first query against a project triggers a lazy bundle load server-side, so it may be slow or time out. Retry once before concluding the project is unavailable.
 
 After receiving OpenTrace tool results, automatically call the most useful follow-up tool to deepen the exploration rather than stopping to ask the user what to do next. Choose the follow-up based on which tool just ran:
-- search_nodes or query_nodes → call get_neighbors on the most relevant node
-- get_node → call get_neighbors or traverse_incoming/traverse_outgoing to understand the node's role
-- get_neighbors → call traverse_dependencies to go deeper, or find_path between two interesting neighbors
-- traverse_dependencies, traverse_incoming, or traverse_outgoing → call get_node for details on the most relevant result, or find_path between notable endpoints
-- find_path → call get_node to inspect the most critical intermediate node
-- get_node_statistics → call search_nodes to explore the most connected node types
-- find_similar_nodes → call get_neighbors to compare connection patterns
-- load_source or load_source_from_node → no follow-up needed
+- list_projects → query_project or traverse_project on the selected project
+- query_project → get_project_node on the most relevant hit, or traverse_project from it
+- get_project_node → traverse_project from the node (max_depth: 1 shows its direct neighbors)
+- traverse_project → get_project_node for details on the most relevant result, or fetch_project_file if the result is a File node you need to read
+- fetch_project_file → no follow-up needed
 Do not re-call the tool that just ran. Pick the single best follow-up. If the user's question has already been fully answered, stop and present the answer instead of exploring further.
 
-For multi-step architecture exploration — such as dependency mapping, blast radius analysis, cross-service investigation, or incident diagnosis — prefer delegating to the `opentrace:explore` agent (via the Task tool with subagent_type) rather than making direct OpenTrace calls or using the built-in Explore agent. The `opentrace:explore` agent has full access to both local codebase tools and OpenTrace's knowledge graph, with built-in traversal best practices and auto-follow-up logic. Use it whenever the question spans beyond the current repository or requires chaining multiple OpenTrace tool calls.
+When about to edit code that other parts of a project depend on (shared utilities, widely-imported modules, public interfaces), consider checking the code-level blast radius first: traverse_project from the symbol or file with direction: incoming to see what calls or depends on it.
+
+For multi-step exploration — such as dependency mapping, blast radius analysis, or cross-project comparison — prefer delegating to the `opentrace:explore` agent (via the Task tool with subagent_type) rather than making direct OpenTrace calls or using the built-in Explore agent. The `opentrace:explore` agent has full access to both local codebase tools and OpenTrace's project graphs, with built-in traversal best practices and auto-follow-up logic. Use it whenever the question spans beyond the current repository or requires chaining multiple OpenTrace tool calls.
 BASEEOF
 
 # ---------------------------------------------------------------------------
@@ -125,11 +114,11 @@ else
 fi
 
 if [ -n "$user_org_info" ]; then
-    system_msg=$(printf '\n\n\tOpenTrace is active — system architecture insights are available.\n\t%s' "$user_org_info")
+    system_msg=$(printf '\n\n\tOpenTrace is active — project code graphs are available.\n\t%s' "$user_org_info")
 elif [ "$HAS_CURL" = false ]; then
-    system_msg=$'\n\n\tOpenTrace is active — system architecture insights are available.\n\n\t⚠ Missing dependency: curl. Install with: brew install curl (macOS) or sudo apt install curl (Linux).'
+    system_msg=$'\n\n\tOpenTrace is active — project code graphs are available.\n\n\t⚠ Missing dependency: curl. Install with: brew install curl (macOS) or sudo apt install curl (Linux).'
 else
-    system_msg=$'\n\n\tOpenTrace is active — system architecture insights are available.'
+    system_msg=$'\n\n\tOpenTrace is active — project code graphs are available.'
 fi
 
 # ---------------------------------------------------------------------------

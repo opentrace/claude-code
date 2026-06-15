@@ -17,11 +17,6 @@
     "hookEventName",
     "additionalContext",
     "systemMessage",
-    "maxDepth",
-    "edgeTypes",
-    "nodeTypes",
-    "edgeFilter",
-    "nodeFilter",
     "mcpServers",
     "pipefail",
     "CURDIR",
@@ -31,9 +26,7 @@
     "reinstall",
     "tooluse",
     "PreToolUse",
-    "PostToolUse",
     "SessionStart",
-    "oauths",
     "BASEEOF",
     "toolsets"
   ]

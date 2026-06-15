@@ -1,7 +1,7 @@
 {
   "opentrace": {
     "type": "http",
-    "url": "https://api.opentrace.ai/mcp/v1",
-    "description": "OpenTrace knowledge graph and investigation tools"
+    "url": "https://api.opentrace.ai/mcp/v1/projects",
+    "description": "OpenTrace project code graphs — explore code structure and dependencies across indexed projects"
   }
 }
